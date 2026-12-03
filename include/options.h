@@ -27,7 +27,7 @@
   #define CTRL_UART_RX_PIN 16   // <- FeatherS3 UART1 TX GPIO43 (BT_COMPANION_UART_TX)
   #endif
   #ifndef WAKE_PIN
-  #define WAKE_PIN 33           // unused on April (no Feather wake wire); kept so a SLEEP still compiles
+  #define WAKE_PIN 33           // unused on April (no Feather wake wire); enterDeepSleep is a no-op here
   #endif
   // Stay awake while 3V3_2 is present. The Feather cuts LDO2 in deep sleep, which is the power gate.
   #ifndef AUTO_SLEEP_IDLE_MS

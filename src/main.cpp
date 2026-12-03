@@ -815,6 +815,15 @@ static void btStart(const char *name) {
 }
 
 static void enterDeepSleep() {
+#if defined(COMPANION_BOARD_NODEMCU32S)
+  // April: no EN or wake wire. The Feather power-gates this board with LDO2 (3V3_2).
+  // Deep sleep with EXT0 on GPIO33 would leave it stuck until the next LDO2 cycle.
+  Serial.println("[SLEEP] ignored (LDO2 power-gated, no wake pin)");
+#if CTRL_UART_ENABLE
+  s_ctrlSerial.println("OK sleep_ignored");
+#endif
+  return;
+#else
   Serial.println("[SLEEP] preparing deep sleep");
   s_shuttingDown = true;
   rxSinkStop();
@@ -835,6 +844,7 @@ static void enterDeepSleep() {
   Serial.flush();
   delay(50);
   esp_deep_sleep_start();
+#endif
 }
 
 #if USE_I2S_INPUT
@@ -1199,7 +1209,11 @@ void setup() {
   if (AUTO_CONNECT_ON_BOOT) {
     btStart(s_sinkName);
   } else {
+#if defined(COMPANION_BOARD_NODEMCU32S)
+    Serial.println("[BT] idle (waiting for UART CONNECT). Stay awake; Feather gates power via LDO2.");
+#else
     Serial.println("[BT] idle (waiting for UART CONNECT). Will auto-sleep if unused.");
+#endif
   }
 }
 
@@ -1399,9 +1413,13 @@ static void handleCtrlLine(const String &line) {
   }
 
   if (cmd == "SLEEP") {
+#if defined(COMPANION_BOARD_NODEMCU32S)
+    enterDeepSleep();  // replies OK sleep_ignored; does not sleep
+#else
     s_ctrlSerial.println("OK sleep");
     delay(50);
     enterDeepSleep();
+#endif
     return;
   }
 
