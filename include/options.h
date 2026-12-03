@@ -12,8 +12,11 @@
 //   Avoids flash pins 6-11, strapping pins 0/2/5/12/15 and UART0 1/3. GPIO38 (HiGrow wake) is not
 //   broken out on these boards, so wake moves to GPIO33 (RTC-capable for EXT0).
 //   Pins chosen 2026-10-24; UART Feather ends moved to TX GPIO43 / RX GPIO44 (Cain, 2026-12-03).
-//   See yoRadio docs/APRILS_SPEAKER.md. Node EN <- FeatherS3 GPIO16, Node IO0 <- FeatherS3 GPIO15
-//   (open-drain, for reset + flashing via the S3). Node GPIO numbers are unchanged.
+//   See yoRadio docs/APRILS_SPEAKER.md. Node EN is not connected. The Node is powered only from
+//   Feather 3V3_2 (LDO2, GPIO39): a power-cycle is the reset, and nodeflash holds Node IO0 from
+//   Feather GPIO15 (vertical STEMMA) then cycles LDO2. Wake (Node GPIO33 / Feather GPIO7) is unused;
+//   the Node stays awake while LDO2 is on (AUTO_SLEEP_IDLE_MS 0) and is cut when the Feather sleeps.
+//   Node GPIO numbers are otherwise unchanged.
 //   Note: the S3 ROM prints its reset banner on GPIO43, so this RX pin will see a brief junk burst
 //   on every Feather reset (same as the ProS3/HiGrow link).
 #if defined(COMPANION_BOARD_NODEMCU32S)
@@ -24,7 +27,11 @@
   #define CTRL_UART_RX_PIN 16   // <- FeatherS3 UART1 TX GPIO43 (BT_COMPANION_UART_TX)
   #endif
   #ifndef WAKE_PIN
-  #define WAKE_PIN 33           // <- FeatherS3 GPIO7 wake output (EXT0, active high, pulled down)
+  #define WAKE_PIN 33           // unused on April (no Feather wake wire); kept so a SLEEP still compiles
+  #endif
+  // Stay awake while 3V3_2 is present. The Feather cuts LDO2 in deep sleep, which is the power gate.
+  #ifndef AUTO_SLEEP_IDLE_MS
+  #define AUTO_SLEEP_IDLE_MS 0
   #endif
   #ifndef I2S_BCK_PIN
   #define I2S_BCK_PIN 26        // shared with Pirate Audio BCK (FeatherS3 I2S_BCLK GPIO17)
