@@ -815,36 +815,54 @@ static void btStart(const char *name) {
 }
 
 static void enterDeepSleep() {
-#if defined(COMPANION_BOARD_NODEMCU32S)
-  // April: no EN or wake wire. The Feather power-gates this board with LDO2 (3V3_2).
-  // Deep sleep with EXT0 on GPIO33 would leave it stuck until the next LDO2 cycle.
-  Serial.println("[SLEEP] ignored (LDO2 power-gated, no wake pin)");
-#if CTRL_UART_ENABLE
-  s_ctrlSerial.println("OK sleep_ignored");
+#if WAKE_LEVEL == 0
+  // Active-low wake line (April: Feather GPIO7 -> Node GPIO0). If it is low right now (nodeflash /
+  // bench), EXT0 would wake us immediately: do not sleep, retry on the next idle timeout.
+  pinMode(WAKE_PIN, INPUT);
+  if (digitalRead(WAKE_PIN) == LOW) {
+    delay(20);
+    if (digitalRead(WAKE_PIN) == LOW) {
+      Serial.printf("[SLEEP] GPIO%d is low; staying awake\n", WAKE_PIN);
+      s_lastUseMs = millis();
+      return;
+    }
+  }
 #endif
-  return;
-#else
   Serial.println("[SLEEP] preparing deep sleep");
   s_shuttingDown = true;
   rxSinkStop();
   btStopGraceful(true);
   i2sSlaveRxStop();
   i2sMasterTxStop();
+  i2sSharedPinsSafeInput();   // shared I2S nets must not stay driven while we sleep
 
-  // Configure ext0 wake on WAKE_PIN.
+  // Configure ext0 wake on WAKE_PIN (RTC GPIO).
   const gpio_num_t wakeGpio = (gpio_num_t)WAKE_PIN;
   rtc_gpio_deinit(wakeGpio);
+#if defined(COMPANION_BOARD_NODEMCU32S)
+  rtc_gpio_init(wakeGpio);
+  rtc_gpio_set_direction(wakeGpio, RTC_GPIO_MODE_INPUT_ONLY);
+#else
   pinMode(WAKE_PIN, INPUT);
-  // Keep it from floating.
+#endif
+#if WAKE_LEVEL == 0
+  // Active low: RTC pull-up keeps it high (April also has the board's external 10k boot pull-up).
+  rtc_gpio_pulldown_dis(wakeGpio);
+  rtc_gpio_pullup_en(wakeGpio);
+#else
+  // Active high: keep it from floating.
   rtc_gpio_pulldown_en(wakeGpio);
   rtc_gpio_pullup_dis(wakeGpio);
+#endif
   esp_sleep_enable_ext0_wakeup(wakeGpio, WAKE_LEVEL);
 
   Serial.printf("[SLEEP] deep sleep, wake on GPIO%d=%d\n", WAKE_PIN, WAKE_LEVEL);
   Serial.flush();
+#if CTRL_UART_ENABLE
+  s_ctrlSerial.flush();       // let "OK sleep" out before the UART goes away
+#endif
   delay(50);
   esp_deep_sleep_start();
-#endif
 }
 
 #if USE_I2S_INPUT
@@ -1114,6 +1132,12 @@ void setup() {
   Serial.begin(115200);
   delay(300);
   s_lastUseMs = millis();
+  const esp_sleep_wakeup_cause_t wakeCause = esp_sleep_get_wakeup_cause();
+  if (wakeCause == ESP_SLEEP_WAKEUP_EXT0) {
+    // Back to a plain digital input; the board's external pull-up keeps the boot strap high.
+    rtc_gpio_deinit((gpio_num_t)WAKE_PIN);
+    pinMode(WAKE_PIN, INPUT);
+  }
 
   Serial.println();
   Serial.println("A2DP Source test (ESP32 Classic BT required)");
@@ -1209,12 +1233,15 @@ void setup() {
   if (AUTO_CONNECT_ON_BOOT) {
     btStart(s_sinkName);
   } else {
-#if defined(COMPANION_BOARD_NODEMCU32S)
-    Serial.println("[BT] idle (waiting for UART CONNECT). Stay awake; Feather gates power via LDO2.");
-#else
     Serial.println("[BT] idle (waiting for UART CONNECT). Will auto-sleep if unused.");
-#endif
   }
+
+#if CTRL_UART_ENABLE && defined(COMPANION_BOARD_NODEMCU32S)
+  // Announce ourselves to the Feather after (re)boot / deep-sleep wake. The Feather treats this
+  // like a PONG. Sent last so everything above has finished (UART + I2S safe state are up).
+  s_ctrlSerial.printf("READY wake=%s\n", wakeCause == ESP_SLEEP_WAKEUP_EXT0 ? "ext0" : "boot");
+  Serial.printf("[CTRL] READY sent (wake=%s)\n", wakeCause == ESP_SLEEP_WAKEUP_EXT0 ? "ext0" : "boot");
+#endif
 }
 
 static void handleCtrlLine(const String &line) {
@@ -1413,13 +1440,9 @@ static void handleCtrlLine(const String &line) {
   }
 
   if (cmd == "SLEEP") {
-#if defined(COMPANION_BOARD_NODEMCU32S)
-    enterDeepSleep();  // replies OK sleep_ignored; does not sleep
-#else
     s_ctrlSerial.println("OK sleep");
     delay(50);
-    enterDeepSleep();
-#endif
+    enterDeepSleep();   // does not return unless the wake line is held low (then stays awake)
     return;
   }
 
@@ -1441,7 +1464,7 @@ void loop() {
   }
 #endif
 
-  // Auto-sleep when idle (TX bridge only; never sleep during RX sink mode).
+  // Auto-sleep when idle (TX bridge only; never sleep during RX sink mode or while BT is started).
   if (s_opMode == BridgeOpMode::TX && !s_btStarted && AUTO_SLEEP_IDLE_MS > 0) {
     const uint32_t now = millis();
     if ((uint32_t)(now - s_lastUseMs) >= AUTO_SLEEP_IDLE_MS) {

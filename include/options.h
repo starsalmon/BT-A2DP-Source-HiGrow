@@ -12,10 +12,13 @@
 //   Avoids flash pins 6-11, strapping pins 0/2/5/12/15 and UART0 1/3. GPIO38 (HiGrow wake) is not
 //   broken out on these boards, so wake moves to GPIO33 (RTC-capable for EXT0).
 //   Pins chosen 2026-10-24; UART Feather ends moved to TX GPIO43 / RX GPIO44 (Cain, 2026-12-03).
-//   See yoRadio docs/APRILS_SPEAKER.md. Node EN is not connected. The Node is powered only from
-//   Feather 3V3_2 (LDO2, GPIO39): a power-cycle is the reset, and nodeflash holds Node IO0 from
-//   Feather GPIO15 (vertical STEMMA) then cycles LDO2. Wake (Node GPIO33 / Feather GPIO7) is unused;
-//   the Node stays awake while LDO2 is on (AUTO_SLEEP_IDLE_MS 0) and is cut when the Feather sleeps.
+//   See yoRadio docs/APRILS_SPEAKER.md. Node EN is not connected. The Node is powered from Feather
+//   3V3_2 (LDO2, GPIO39), which the Feather keeps ON for its whole awake period. Node IO0 (GPIO0) is
+//   wired to Feather GPIO7 (open-drain): held low + an LDO2 cycle = nodeflash/download mode (unchanged),
+//   and a SHORT (~5 ms) low pulse wakes the Node from deep sleep (EXT0 on GPIO0, active low, RTC
+//   pull-up + the board's external 10k pull-up). The pulse must end before the wake reset samples the
+//   strap, or the Node would enter download mode. The Node deep-sleeps after AUTO_SLEEP_IDLE_MS with
+//   no BT and no UART traffic, and on the UART SLEEP command. After wake it sends "READY".
 //   Node GPIO numbers are otherwise unchanged.
 //   Note: the S3 ROM prints its reset banner on GPIO43, so this RX pin will see a brief junk burst
 //   on every Feather reset (same as the ProS3/HiGrow link).
@@ -26,12 +29,16 @@
   #ifndef CTRL_UART_RX_PIN
   #define CTRL_UART_RX_PIN 16   // <- FeatherS3 UART1 TX GPIO43 (BT_COMPANION_UART_TX)
   #endif
+  // Wake = Node GPIO0 (RTC_GPIO11, EXT0), active LOW, driven by Feather GPIO7 (open-drain, ~5 ms).
   #ifndef WAKE_PIN
-  #define WAKE_PIN 33           // unused on April (no Feather wake wire); enterDeepSleep is a no-op here
+  #define WAKE_PIN 0
   #endif
-  // Stay awake while 3V3_2 is present. The Feather cuts LDO2 in deep sleep, which is the power gate.
+  #ifndef WAKE_LEVEL
+  #define WAKE_LEVEL 0
+  #endif
+  // Deep-sleep when idle (TX mode, no BT started, no UART traffic) for this long.
   #ifndef AUTO_SLEEP_IDLE_MS
-  #define AUTO_SLEEP_IDLE_MS 0
+  #define AUTO_SLEEP_IDLE_MS 30000UL
   #endif
   #ifndef I2S_BCK_PIN
   #define I2S_BCK_PIN 26        // shared with Pirate Audio BCK (FeatherS3 I2S_BCLK GPIO17)
@@ -94,8 +101,8 @@
 #define CTRL_UART_RX_PIN 39
 #endif
 
-// -------- Deep sleep wake pin (HiGrow) --------
-// Must be RTC-capable GPIO for EXT0.
+// -------- Deep sleep wake pin --------
+// Must be RTC-capable GPIO for EXT0. HiGrow: GPIO38 active high. April (NodeMCU-32S): GPIO0 active low.
 #ifndef WAKE_PIN
 #define WAKE_PIN 38
 #endif

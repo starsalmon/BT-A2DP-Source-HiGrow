@@ -18,12 +18,12 @@ Needs an original ESP32 (BR/EDR). ESP32-S3 / C3 / C6 can't do A2DP.
 | Env | Board | Pins | Used with |
 |-----|-------|------|-----------|
 | `higrow_a2dp_source` (default pin map) | LilyGo HiGrow (`esp32dev`) | UART RX 39 / TX 13, wake 38, I2S BCK 17 / WS 23 / DATA 19 | ProS3 radio |
-| `nodemcu32s_bt_companion` | NodeMCU-32S (`-DCOMPANION_BOARD_NODEMCU32S=1`) | UART TX 17 / RX 16, wake 33, I2S BCK 26 / WS 25 / DATA 22 (**proposed, TBD** pending wiring) | April's Speaker |
+| `nodemcu32s_bt_companion` | NodeMCU-32S (`-DCOMPANION_BOARD_NODEMCU32S=1`) | UART TX 17 / RX 16, wake GPIO0 (active-low EXT0, Feather GPIO7 open-drain ~5 ms pulse), I2S BCK 26 / WS 25 / DATA 22 (**proposed, TBD** pending wiring) | April's Speaker |
 
 Pins live in [`include/options.h`](include/options.h); the Node block only overrides them when
 `COMPANION_BOARD_NODEMCU32S` is set, so the HiGrow build is unchanged. Bluetooth receive name: "yoRadio Fusion"
 (HiGrow) / "April's Speaker" (Node). Default send target `A2DP_SINK_NAME` "HiFi-IIS" (the radio sends
-its own with `CONNECT`). UART 115200; wake is EXT0, level high.
+its own with `CONNECT`). UART 115200; wake is EXT0 (HiGrow: GPIO38 level high; April NodeMCU-32S: GPIO0 level low, RTC pull-up). After boot/wake the April Node sends `READY wake=<ext0|boot>`; `SLEEP` replies `OK sleep` then deep-sleeps.
 
 ### Build / upload
 
