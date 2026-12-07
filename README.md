@@ -52,7 +52,26 @@ logged at boot, after sink start, and in the 1 s `[RX]` line.
 
 - **fix11** (`6760f4b`, local branch `cursor/bt-a2dp-sink-rx-fe2d`, not on main): album and track
   length metadata, AVRCP play status + position, UART `META album=` and `POS <elapsed_ms> <total_ms> <playing>`.
-- Node ESP32 pins for April's Speaker are a proposal until the wiring is confirmed.
+- (April's Speaker pins are now confirmed and running, see "April's Speaker wiring" below.)
+
+### April's Speaker wiring (`nodemcu32s_bt_companion`)
+
+Verified in the speaker on 7 Dec 2026. Power and the net list for the PCB live in the yoRadio repo
+(`docs/APRILS_SPEAKER_HARDWARE.md`, `docs/aprils-speaker-wiring.pdf`).
+
+| Node (NodeMCU-32S) | Feather (FeatherS3[D]) | Notes |
+|--------------------|------------------------|-------|
+| GPIO16 (UART2 RX) | TX GPIO43 | 115200 baud; Feather keeps TX idle high while 3V3_2 is on |
+| GPIO17 (UART2 TX) | RX GPIO44 | |
+| GPIO0 (boot strap, EXT0 wake, active low) | GPIO7 (`BT_COMPANION_NODE_BOOT_PIN`) | open-drain; a 5 ms low pulse wakes the Node; high-Z otherwise |
+| GPIO26 / 25 / 22 (I2S BCK / WS / DATA) | GPIO17 / 18 / 14 | shared with the Pirate Audio HAT |
+| 3V3 (to be confirmed) | 3V3_2 (LDO2, GPIO39) | on while the Feather is awake, off in its deep sleep |
+| EN | not connected | reset = power-cycle 3V3_2 |
+
+Protocol: `PING`/`PONG`, `READY wake=<reason>` after a wake, `SLEEP`/`OK sleep`; the Node also deep-sleeps
+after 30 s with Bluetooth idle. **Flashing**: the ESP32 ROM loader only listens on UART0 (GPIO1/3), so the
+Feather cannot flash the Node through this link (the yoRadio `nodeflash` bridge does not work). Use the
+Node's own USB, or route UART0 + EN + GPIO0 to a header on the PCB.
 
 ### Other options (`include/options.h`)
 

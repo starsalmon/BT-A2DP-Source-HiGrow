@@ -9,17 +9,22 @@
 // -------- Board pin map --------
 // Default (no board flag): LilyGo HiGrow wired to the yoRadio ProS3 (pins in the defaults below).
 // -DCOMPANION_BOARD_NODEMCU32S: generic ESP32-WROOM devkit (NodeMCU-32S) for April's Speaker.
-//   Avoids flash pins 6-11, strapping pins 0/2/5/12/15 and UART0 1/3. GPIO38 (HiGrow wake) is not
-//   broken out on these boards, so wake moves to GPIO33 (RTC-capable for EXT0).
-//   Pins chosen 2026-10-24; UART Feather ends moved to TX GPIO43 / RX GPIO44 (Cain, 2026-12-03).
-//   See yoRadio docs/APRILS_SPEAKER.md. Node EN is not connected. The Node is powered from Feather
-//   3V3_2 (LDO2, GPIO39), which the Feather keeps ON for its whole awake period. Node IO0 (GPIO0) is
-//   wired to Feather GPIO7 (open-drain): held low + an LDO2 cycle = nodeflash/download mode (unchanged),
-//   and a SHORT (~5 ms) low pulse wakes the Node from deep sleep (EXT0 on GPIO0, active low, RTC
+//   Link UART = UART2 on GPIO16/17, which avoids flash pins 6-11, strapping pins 0/2/5/12/15 and
+//   UART0 (GPIO1/3). GPIO38 (HiGrow wake) is not broken out on these boards, so wake is GPIO0 instead
+//   (see below). Verified in the speaker 7 Dec 2026 (Feather yoRadio 7035b40 + this branch).
+//   Pins: Node RX16 <- Feather TX GPIO43, Node TX17 -> Feather RX GPIO44, 115200 baud.
+//   Full net list, power tree and PCB notes: yoRadio docs/APRILS_SPEAKER_HARDWARE.md
+//   (wiring PDF: docs/aprils-speaker-wiring.pdf). Node EN is not connected. The Node's 3V3 is fed from
+//   Feather 3V3_2 (LDO2, GPIO39), which the Feather keeps ON for its whole awake period and switches
+//   OFF in its own deep sleep (to be confirmed by Cain: the Node 3V3 pin vs 5 V). Node IO0 (GPIO0) is
+//   wired to Feather GPIO7 (open-drain). A Feather power-cycle of 3V3_2 with IO0 held low would enter
+//   download mode, but the Feather cannot flash the Node (the ROM loader listens on UART0 GPIO1/3, not
+//   on this link): flash over the Node's own USB, or a UART0 header on the PCB.
+//   A SHORT (~5 ms) low pulse on IO0 wakes the Node from deep sleep (EXT0 on GPIO0, active low, RTC
 //   pull-up + the board's external 10k pull-up). The pulse must end before the wake reset samples the
 //   strap, or the Node would enter download mode. The Node deep-sleeps after AUTO_SLEEP_IDLE_MS with
 //   no BT and no UART traffic, and on the UART SLEEP command. After wake it sends "READY".
-//   Node GPIO numbers are otherwise unchanged.
+//   I2S: BCK 26 / WS 25 / DATA 22 are shared with the Pirate Audio I2S lines (Feather GPIO17/18/14).
 //   Note: the S3 ROM prints its reset banner on GPIO43, so this RX pin will see a brief junk burst
 //   on every Feather reset (same as the ProS3/HiGrow link).
 #if defined(COMPANION_BOARD_NODEMCU32S)
