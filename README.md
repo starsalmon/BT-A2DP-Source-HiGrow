@@ -65,13 +65,14 @@ Verified in the speaker on 7 Dec 2026. Power and the net list for the PCB live i
 | GPIO17 (UART2 TX) | RX GPIO44 | |
 | GPIO0 (boot strap, EXT0 wake, active low) | GPIO7 (`BT_COMPANION_NODE_BOOT_PIN`) | open-drain; a 5 ms low pulse wakes the Node; high-Z otherwise |
 | GPIO26 / 25 / 22 (I2S BCK / WS / DATA) | GPIO17 / 18 / 14 | shared with the Pirate Audio HAT |
-| 3V3 (to be confirmed) | 3V3_2 (LDO2, GPIO39) | on while the Feather is awake, off in its deep sleep |
+| 3V3 (confirmed) | 3V3_2 (LDO2, GPIO39) | on while the Feather is awake, off in its deep sleep. More efficient than boost then the Node's AMS1117, fewer parts; still check the NCP167 against the total 3V3_2 load |
 | EN | not connected | reset = power-cycle 3V3_2 |
 
 Protocol: `PING`/`PONG`, `READY wake=<reason>` after a wake, `SLEEP`/`OK sleep`; the Node also deep-sleeps
 after 30 s with Bluetooth idle. **Flashing**: the ESP32 ROM loader only listens on UART0 (GPIO1/3), so the
-Feather cannot flash the Node through this link (the yoRadio `nodeflash` bridge does not work). Use the
-Node's own USB, or route UART0 + EN + GPIO0 to a header on the PCB.
+Feather cannot flash the Node through this link (the yoRadio `nodeflash` bridge does not work). The Node's USB
+is not accessible in the enclosure, so the Node is removed and flashed over its own USB. Do not plug USB in
+while the Node is installed. A PCB UART0 header is optional, not required, and does not include EN (EN has no net).
 
 ### Other options (`include/options.h`)
 
