@@ -70,9 +70,9 @@ Verified in the speaker on 7 Dec 2026. Power and the net list for the PCB live i
 
 Protocol: `PING`/`PONG`, `READY wake=<reason>` after a wake, `SLEEP`/`OK sleep`; the Node also deep-sleeps
 after 30 s with Bluetooth idle. **Flashing**: the ESP32 ROM loader only listens on UART0 (GPIO1/3), so the
-Feather cannot flash the Node through this link (the yoRadio `nodeflash` bridge does not work). The Node's USB
+Feather cannot flash the Node through this link (the yoRadio `nodeflash` path has been removed). The Node's USB
 is not accessible in the enclosure, so the Node is removed and flashed over its own USB. Do not plug USB in
-while the Node is installed. A PCB UART0 header is optional, not required, and does not include EN (EN has no net).
+while the Node is installed. There is no PCB UART0 header and no EN net.
 
 ### Other options (`include/options.h`)
 
